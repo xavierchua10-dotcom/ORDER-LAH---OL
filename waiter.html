@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#fbf6f0">
+<meta name="theme-color" content="#f5f5f7">
 <title>Order Lah · Waiter</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -34,13 +34,13 @@ const screens = {
     return { title: 'New order', hint: '1. Pick a table', back: home, cols: 2, tabs: tabs(), tiles: places.map(p => {
       const l = items.filter(i => !i.cancelled && !i.paid_at && i.place === p);
       const [sub, cls] = l.some(i => i.stage === 'ready') ? ['Food ready','ready'] : l.some(i => i.stage === 'new') ? ['Waiting','wait'] : l.length ? ['Eating','eat'] : ['Empty',''];
-      return { label: p === 'T' ? 'Takeaway' : p, sub, cls, dot: l.filter(i => i.stage === 'ready').length, go: () => { if (p !== place) cart = []; place = p; screen = 'food'; } };
+      return { label: p === 'T' ? 'Takeaway' : p, sub, cls: cls + (p === 'T' ? '' : ' num'), icon: p === 'T' ? '🛍️' : '', dot: l.filter(i => i.stage === 'ready').length, go: () => { if (p !== place) cart = []; place = p; screen = 'food'; } };
     }) };
   },
   food() {
     return { title: name(), hint: '2. Tap food', back: show('tables'), cols: 2,
       tiles: menu.map(m => { const n = cart.filter(c => c.menuId === m.id).length;
-        return { label: m.name, sub: m.out ? 'Sold out' : rm(m.price) + (n ? ' · ' + n + ' added' : ''), off: m.out, cls: n ? 'pick' : '', dot: n,
+        return { label: m.name, sub: m.out ? 'Sold out' : rm(m.price) + (n ? ' · ' + n + ' added' : ''), off: m.out, icon: foodIcon(m), cls: (m.drink ? 'drink' : 'fooditem') + (n ? ' pick' : ''), dot: n,
           go: () => { pop = { menuId: m.id, name: m.name, price: m.price, note: '' }; } }; }),
       action: cart.length ? { label: `Check order (${cart.length})`, go: show('check') } : null };
   },

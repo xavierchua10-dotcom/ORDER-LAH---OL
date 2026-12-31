@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#fbf6f0">
+<meta name="theme-color" content="#f5f5f7">
 <title>Order Lah</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -23,7 +23,7 @@ const saved = store.get('ol-role');
 if (location.search !== '?home' && ['waiter','kitchen','cashier'].includes(saved)) location.replace(saved + '.html');
 start({ view: () => ({ title: 'Order Lah', hint: 'What is this device for?',
   tiles: roles.map(([id, label, sub, count, word]) => { const n = count ? count() : 0;
-    return { label, sub: n ? n + ' ' + word : sub, dot: n, go: () => { store.set('ol-role', id); location.href = id + '.html'; } }; }) }) });
+    return { art: id, cls: id, label, sub: n ? n + ' ' + word : sub, dot: n, go: () => { store.set('ol-role', id); location.href = id + '.html'; } }; }) }) });
 </script>
 </body>
 </html>

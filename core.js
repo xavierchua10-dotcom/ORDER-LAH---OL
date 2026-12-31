@@ -84,6 +84,14 @@ const total = list => list.reduce((t, i) => t + i.price, 0);
 /* ---------- drawing ---------- */
 let page = null, acts = [], busy = false;
 const dot = n => n ? `<i class="dot">${n}</i>` : '';
+const ART = {
+  waiter: '<svg class="art" aria-hidden="true" viewBox="0 0 100 100"><rect width="100" height="100" rx="26" fill="#1f6fd1"/><g fill="#fff"><path d="M24 56a26 26 0 0 1 52 0z"/><circle cx="50" cy="28" r="5"/><rect x="17" y="60" width="66" height="8" rx="4"/></g><path d="M34 80h32" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  kitchen: '<svg class="art" aria-hidden="true" viewBox="0 0 100 100"><rect width="100" height="100" rx="26" fill="#e8760c"/><g fill="#fff"><circle cx="32" cy="42" r="15"/><circle cx="50" cy="34" r="18"/><circle cx="68" cy="42" r="15"/><path d="M31 44h38v26H31z"/><rect x="31" y="74" width="38" height="9" rx="3"/></g></svg>',
+  cashier: '<svg class="art" aria-hidden="true" viewBox="0 0 100 100"><rect width="100" height="100" rx="26" fill="#1f9d55"/><g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><rect x="17" y="29" width="66" height="42" rx="7"/><circle cx="50" cy="50" r="10"/></g></svg>',
+  owner: '<svg class="art" aria-hidden="true" viewBox="0 0 100 100"><rect width="100" height="100" rx="26" fill="#7a52cc"/><g fill="#fff"><path d="M24 22h52l8 20a10 10 0 0 1-17 5 11 11 0 0 1-17 0 11 11 0 0 1-17 0 10 10 0 0 1-17-5z"/><path d="M23 57h54v23H58V65H42v15H23z"/></g></svg>',
+};
+const ICON = { 'Kopi O': '☕', 'Teh Tarik': '🍵', 'Milo Ais': '🥤', 'Kaya Toast': '🍞', 'Nasi Lemak': '🍛', 'Curry Mee': '🍜' };
+const foodIcon = m => ICON[m.name] || (m.drink ? '🥤' : '🍴');
 const BELL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"></path></svg>';
 const on = fn => fn ? ` data-on="${acts.push(fn) - 1}"` : '';
 
@@ -101,7 +109,7 @@ function render() {
     + '</header>'
     + `<div class="body" data-s="${esc(v.title)}">`
     + (tiles.length ? `<div class="tiles" style="grid-template-columns:repeat(${v.cols || 1},minmax(0,1fr))">` + tiles.map(t =>
-        `<button class="tile ${t.cls || ''}"${on(t.go)}${t.off ? ' disabled' : ''}><b>${esc(t.label)}</b><span>${esc(t.sub || '')}</span>${dot(t.dot)}</button>`).join('') + '</div>' : '')
+        `<button class="tile ${t.cls || ''}"${on(t.go)}${t.off ? ' disabled' : ''}>${t.art ? ART[t.art] : t.icon ? `<i class="emoji">${t.icon}</i>` : ''}<div><b>${esc(t.label)}</b><span>${esc(t.sub || '')}</span></div>${dot(t.dot)}</button>`).join('') + '</div>' : '')
     + cards.map(c => `<div class="card ${c.cls || ''}"><div class="head"><b>${esc(c.title)}</b><span>${esc(c.right || '')}</span></div>`
         + (c.lines || []).map(l => `<div class="line ${l.cls || ''}">${esc(l.text)}${l.note ? `<em>${esc(l.note)}</em>` : ''}</div>`).join('')
         + (c.buttons ? '<div class="btns">' + c.buttons.map(b => `<button class="btn ${b.cls || ''}"${on(b.go)}>${esc(b.label)}</button>`).join('') + '</div>' : '')
