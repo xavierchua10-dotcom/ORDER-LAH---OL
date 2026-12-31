@@ -14,11 +14,16 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="core.js"></script>
 <script>
-const roles = [['waiter','Waiter','Take orders and serve'],['kitchen','Kitchen','Cook the food'],['cashier','Cashier','Take payment'],['owner','Owner','Menu and sales']];
+const roles = [
+  ['waiter','Waiter','Take orders and serve', () => placesOf(readyItems()).length, 'ready to serve'],
+  ['kitchen','Kitchen','Cook the food', () => placesOf(cooking()).length, 'to cook'],
+  ['cashier','Cashier','Take payment', () => placesOf(live()).length, 'to pay'],
+  ['owner','Owner','Menu and sales']];
 const saved = store.get('ol-role');
 if (location.search !== '?home' && ['waiter','kitchen','cashier'].includes(saved)) location.replace(saved + '.html');
 start({ view: () => ({ title: 'Order Lah', hint: 'What is this device for?',
-  tiles: roles.map(([id, label, sub]) => ({ label, sub, go: () => { store.set('ol-role', id); location.href = id + '.html'; } })) }) });
+  tiles: roles.map(([id, label, sub, count, word]) => { const n = count ? count() : 0;
+    return { label, sub: n ? n + ' ' + word : sub, dot: n, go: () => { store.set('ol-role', id); location.href = id + '.html'; } }; }) }) });
 </script>
 </body>
 </html>
