@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fbf6f0">
+<title>Order Lah · Waiter</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="core.js"></script>
+<script>
+let screen = 'tables', place = '1', cart = [], picked = null;
+const show = s => () => { screen = s; };
+const tabs = () => { const n = placesOf(readyItems()).length;
+  return tabsFor([['tables','New order'],['ready', n ? 'Ready ' + n : 'Ready'],['sent','Sent']], screen, s => { screen = s; }); };
+const name = () => place === 'T' ? 'Takeaway' : 'Table ' + place;
+
+async function send() {
+  let to = place;
+  if (place === 'T') to = 'T' + (1 + Math.max(0, ...items.filter(i => i.place[0] === 'T' && i.created_at >= today()).map(i => +i.place.slice(1))));
+  const batch = uid();
+  const rows = cart.map(c => ({ batch, place: to, name: c.name, price: c.price, note: c.note, stage: 'new', cancelled: false, seen: false }));
+  if (await write('items', 'insert', rows)) { cart = []; screen = 'tables'; }
+}
+
+const screens = {
+  tables() {
+    const places = [...Array(CFG.tables || 6).keys()].map(n => String(n + 1)).concat('T');
+    return { title: 'New order', hint: '1. Pick a table', back: home, cols: 2, tabs: tabs(), tiles: places.map(p => {
+      const l = items.filter(i => !i.cancelled && !i.paid_at && i.place === p);
+      const [sub, cls] = l.some(i => i.stage === 'ready') ? ['Food ready','ready'] : l.some(i => i.stage === 'new') ? ['Waiting','wait'] : l.length ? ['Eating','eat'] : ['Empty',''];
+      return { label: p === 'T' ? 'Takeaway' : p, sub, cls, go: () => { if (p !== place) cart = []; place = p; screen = 'food'; } };
+    }) };
+  },
+  food() {
+    return { title: name(), hint: '2. Tap food', back: show('tables'), cols: 2,
+      tiles: menu.map(m => { const n = cart.filter(c => c.menuId === m.id).length;
+        return { label: m.name, sub: m.out ? 'Sold out' : rm(m.price) + (n ? ' · ' + n + ' added' : ''), off: m.out, cls: n ? 'pick' : '',
+          go: () => cart.push({ key: uid(), menuId: m.id, name: m.name, price: m.price, drink: m.drink, note: '' }) }; }),
+      action: cart.length ? { label: `Check order (${cart.length})`, go: show('check') } : null };
+  },
+  check() {
+    return { title: 'Check order', hint: '3. ' + name(), back: show('food'), empty: 'Nothing added.',
+      cards: cart.map(c => ({ title: c.name, right: rm(c.price), lines: c.note ? [{ text: '', note: c.note }] : [], buttons: [
+        { label: c.note ? 'Change note' : 'Add note', go: () => { picked = c; screen = 'note'; } },
+        { label: 'Remove', go: () => { cart = cart.filter(x => x !== c); } }] })),
+      action: cart.length ? { label: 'Send to kitchen · ' + rm(total(cart)), go: send } : null };
+  },
+  note() {
+    const list = picked.drink ? ['Less sugar','More sugar','No sugar','No ice','No note'] : ['Less spicy','Extra spicy','No spicy','No onion','No note'];
+    return { title: picked.name, hint: 'Tap a note, or type one', back: show('check'), cols: 2,
+      tiles: list.map(n => ({ label: n, go: () => { picked.note = n === 'No note' ? '' : n; screen = 'check'; } })),
+      html: '<label>Other note<input id="typed" maxlength="80" placeholder="e.g. no egg"></label><button class="btn dark" id="save" style="flex:none">Save note</button>' };
+  },
+  ready() {
+    const list = readyItems();
+    return { title: 'Ready food', hint: 'Bring it, then tap Served', back: home, tabs: tabs(), empty: 'Nothing ready yet.',
+      cards: placesOf(list).map(p => { const l = list.filter(i => i.place === p);
+        return { title: where(p), cls: 'ready', lines: l.map(i => ({ text: i.name, note: i.note })),
+          buttons: [{ label: 'Served', cls: 'dark', go: () => write('items', 'update', l.map(i => i.id), { stage: 'served' }) }] }; }) };
+  },
+  sent() {
+    return { title: 'Sent orders', hint: 'Cancel a wrong order here', back: home, tabs: tabs(), empty: 'No orders.',
+      cards: live().map(i => ({ title: i.name, right: where(i.place), lines: [{ text: { new: 'Cooking', ready: 'Ready', served: 'Served' }[i.stage], note: i.note }],
+        buttons: [{ label: 'Cancel item', go: () => confirm('Cancel ' + i.name + '?') && write('items', 'update', [i.id], { cancelled: true }) }] })) };
+  }
+};
+start({
+  view: () => screens[screen](),
+  watch: () => readyItems().map(i => i.id),
+  wire(on) {
+    const save = document.getElementById('save');
+    if (save) save.dataset.on = acts.push(() => { const t = document.getElementById('typed').value.trim(); if (t) { picked.note = t; screen = 'check'; } }) - 1;
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fbf6f0">
+<title>Order Lah · Owner</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="core.js"></script>
+<script>
+const PIN = String(CFG.pin || '1234');
+let screen = 'pin', typedPin = '', pinMsg = '', editId = null, newName = '', newPrice = '';
+const tabs = () => tabsFor([['sales','Sales'],['menu','Menu'],['add','Add item']], screen, s => { screen = s; });
+const add = drink => async () => {
+  const name = newName.trim(), price = Math.round(parseFloat(newPrice) * 100);
+  if (!name || !(price > 0)) return alert('Type a name and a price.');
+  if (await write('menu', 'insert', [{ name, price, drink, out: false }])) { newName = ''; newPrice = ''; screen = 'menu'; }
+};
+const screens = {
+  pin() {
+    return { title: 'Owner', hint: pinMsg || 'Enter PIN', back: home,
+      html: `<div class="dots">${'●'.repeat(typedPin.length)}${'○'.repeat(Math.max(0, PIN.length - typedPin.length))}</div><div class="pad">${[1,2,3,4,5,6,7,8,9,0].map(n => `<button data-n="${n}">${n}</button>`).join('')}</div>` };
+  },
+  sales() {
+    const paid = items.filter(i => i.paid_at && i.paid_at >= today() && !i.cancelled);
+    const by = how => rm(total(paid.filter(i => i.paid_how === how)));
+    return { title: 'Sales today', hint: 'Money received', back: home, tabs: tabs(),
+      cards: [{ title: 'Total', right: rm(total(paid)), cls: 'dark' }, { title: 'Cash', right: by('Cash') }, { title: 'DuitNow', right: by('DuitNow') }] };
+  },
+  menu() {
+    return { title: 'Menu', hint: 'Tap an item to change it', back: home, tabs: tabs(), empty: 'No items yet.',
+      tiles: menu.map(m => ({ label: m.name, sub: rm(m.price) + (m.out ? ' · Sold out' : ''), go: () => { editId = m.id; screen = 'edit'; } })) };
+  },
+  edit() {
+    const m = menu.find(x => x.id === editId), back = () => { screen = 'menu'; };
+    if (!m) return { title: 'Menu', back, empty: 'Item removed.' };
+    const change = patch => () => write('menu', 'update', [m.id], patch);
+    return { title: m.name, hint: 'Change this item', back, cards: [
+      { title: 'Price', right: rm(m.price), buttons: [{ label: '− 50 sen', go: change({ price: Math.max(50, m.price - 50) }) }, { label: '+ 50 sen', go: change({ price: m.price + 50 }) }] },
+      { title: 'Stock', right: m.out ? 'Sold out' : 'Selling', buttons: [{ label: m.out ? 'Sell again' : 'Mark sold out', cls: 'dark', go: change({ out: !m.out }) }] },
+      { title: 'Remove from menu', buttons: [{ label: 'Delete item', go: async () => { if (confirm('Delete ' + m.name + '?') && await write('menu', 'delete', [m.id])) screen = 'menu'; } }] }] };
+  },
+  add() {
+    return { title: 'Add item', hint: 'Type, then choose food or drink', back: home, tabs: tabs(),
+      html: '<label>Name<input id="newName" maxlength="40"></label><label>Price (RM)<input id="newPrice" inputmode="decimal"></label>',
+      cards: [], action: null, };
+  }
+};
+start({
+  view() {
+    const v = screens[screen]();
+    if (screen === 'add') v.html += '<div class="btns"><button class="btn dark" id="addFood">Add as food</button><button class="btn dark" id="addDrink">Add as drink</button></div>';
+    return v;
+  },
+  wire() {
+    const hook = (el, fn) => { if (el) el.dataset.on = acts.push(fn) - 1; };
+    $.querySelectorAll('[data-n]').forEach(b => hook(b, () => {
+      typedPin += b.dataset.n; pinMsg = '';
+      if (typedPin.length < PIN.length) return;
+      if (typedPin === PIN) screen = 'sales'; else pinMsg = 'Wrong PIN, try again';
+      typedPin = '';
+    }));
+    hook(document.getElementById('addFood'), add(false));
+    hook(document.getElementById('addDrink'), add(true));
+    for (const id of ['newName','newPrice']) { const el = document.getElementById(id); if (!el) continue;
+      el.value = id === 'newName' ? newName : newPrice;
+      el.oninput = () => { if (id === 'newName') newName = el.value; else newPrice = el.value; }; }
+  }
+});
+</script>
+</body>
+</html>

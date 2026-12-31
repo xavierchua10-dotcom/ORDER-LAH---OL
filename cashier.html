@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fbf6f0">
+<title>Order Lah · Cashier</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="core.js"></script>
+<script>
+let screen = 'bills', place = '';
+const tabs = () => tabsFor([['bills','Open bills'],['paid','Paid']], screen, s => { screen = s; });
+const screens = {
+  bills() {
+    return { title: 'Open bills', hint: 'Tap a table to take payment', back: home, tabs: tabs(), empty: 'No open bills.',
+      tiles: placesOf(live()).map(p => ({ label: where(p), sub: rm(total(live().filter(i => i.place === p))), go: () => { place = p; screen = 'pay'; } })) };
+  },
+  pay() {
+    const l = live().filter(i => i.place === place);
+    const pay = how => async () => {
+      const early = l.some(i => i.stage !== 'served');
+      if (!confirm((early ? 'Food not all served yet. ' : '') + 'Mark ' + rm(total(l)) + ' paid by ' + how + '?')) return;
+      if (await write('items', 'update', l.map(i => i.id), { paid_how: how, paid_at: timeNow() })) screen = 'bills';
+    };
+    return { title: where(place), hint: 'Take payment', back: () => { screen = 'bills'; }, empty: 'Already paid.',
+      cards: l.length ? [{ title: 'Total', right: rm(total(l)), lines: l.map(i => ({ text: i.name + ' · ' + rm(i.price) })),
+        buttons: [{ label: 'Paid cash', cls: 'red', go: pay('Cash') }, { label: 'Paid DuitNow', cls: 'red', go: pay('DuitNow') }] }] : [] };
+  },
+  paid() {
+    const list = items.filter(i => i.paid_at && i.paid_at >= today() && !i.cancelled);
+    return { title: 'Paid today', hint: 'Payments received', back: home, tabs: tabs(), empty: 'No payments yet.',
+      cards: [...new Set(list.map(i => i.paid_at))].sort().reverse().map(at => { const l = list.filter(i => i.paid_at === at);
+        return { title: where(l[0].place), right: rm(total(l)), lines: [{ text: l[0].paid_how + ' · ' + l.map(i => i.name).join(', ') }] }; }) };
+  }
+};
+start({ view: () => screens[screen]() });
+</script>
+</body>
+</html>

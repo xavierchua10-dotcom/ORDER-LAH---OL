@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fbf6f0">
+<title>Order Lah · Kitchen</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="core.js"></script>
+<script>
+let screen = 'cooking';
+const tabs = () => tabsFor([['cooking','To cook'],['done','Done']], screen, s => { screen = s; });
+const screens = {
+  cooking() {
+    const list = cooking();
+    return { title: 'To cook', hint: 'Oldest first', back: home, tabs: tabs(), empty: 'Nothing to cook.',
+      cards: placesOf(list).map(p => {
+        const l = list.filter(i => i.place === p);
+        const mins = Math.max(0, Math.floor((Date.now() - Math.min(...l.map(i => Date.parse(i.created_at)))) / 60000));
+        return { title: where(p), right: mins < 1 ? 'Just now' : mins + ' min', cls: mins >= 10 ? 'late' : '',
+          lines: l.map(i => i.cancelled ? { text: 'CANCELLED: ' + i.name, cls: 'gone' } : { text: i.name, note: i.note, cls: 'big' }),
+          buttons: [{ label: 'Done', cls: 'dark', go: async () => {
+            const make = l.filter(i => !i.cancelled).map(i => i.id), gone = l.filter(i => i.cancelled).map(i => i.id);
+            if (make.length) await write('items', 'update', make, { stage: 'ready' });
+            if (gone.length) await write('items', 'update', gone, { seen: true });
+          } }] };
+      }) };
+  },
+  done() {
+    return { title: 'Done', hint: 'Tapped by mistake? Undo', back: home, tabs: tabs(), empty: 'Nothing yet.',
+      cards: readyItems().map(i => ({ title: i.name, right: where(i.place), buttons: [{ label: 'Undo', go: () => write('items', 'update', [i.id], { stage: 'new' }) }] })) };
+  }
+};
+start({ view: () => screens[screen](), watch: () => cooking().map(i => i.id + (i.cancelled ? 'x' : '')) });
+</script>
+</body>
+</html>
