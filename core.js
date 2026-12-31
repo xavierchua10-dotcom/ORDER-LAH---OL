@@ -40,6 +40,20 @@ async function load() {
 }
 
 // op: 'insert' (rows) | 'update' (ids, patch) | 'delete' (ids)
+// big green tick after an important tap
+let tickBox, tickTimer;
+function tick(title, sub) {
+  if (tickBox) tickBox.remove();
+  clearTimeout(tickTimer);
+  const box = tickBox = document.createElement('div');
+  box.className = 'tick';
+  box.setAttribute('role', 'status');
+  box.innerHTML = `<svg width="128" height="128" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#1f9d55"/><path d="M28 52l15 15 30-32" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg><b>${esc(title)}</b><span>${esc(sub || '')}</span>`;
+  box.onclick = () => box.remove();
+  document.body.appendChild(box);
+  tickTimer = setTimeout(() => box.remove(), 1400);
+}
+
 async function write(table, op, a, patch) {
   if (!online) {
     const d = demo.read();

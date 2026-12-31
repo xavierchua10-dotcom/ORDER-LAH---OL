@@ -27,7 +27,7 @@ const screens = {
           lines: l.map(i => i.cancelled ? { text: 'CANCELLED: ' + i.name, cls: 'gone' } : { text: i.name, note: i.changed ? 'CHANGED: ' + (i.note || 'no note') : i.note, cls: 'big' }),
           buttons: [{ label: 'Done', cls: 'dark', go: async () => {
             const make = l.filter(i => !i.cancelled).map(i => i.id), gone = l.filter(i => i.cancelled).map(i => i.id);
-            if (make.length) await write('items', 'update', make, { stage: 'ready' });
+            if (make.length && await write('items', 'update', make, { stage: 'ready' })) tick('Food ready', where(p));
             if (gone.length) await write('items', 'update', gone, { seen: true });
           } }] };
       }) };

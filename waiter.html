@@ -25,7 +25,7 @@ async function send() {
   if (place === 'T') to = 'T' + (1 + Math.max(0, ...items.filter(i => i.place[0] === 'T' && i.created_at >= today()).map(i => +i.place.slice(1))));
   const batch = uid();
   const rows = cart.map(c => ({ batch, place: to, name: c.name, price: c.price, note: c.note, stage: 'new', cancelled: false, seen: false }));
-  if (await write('items', 'insert', rows)) { cart = []; screen = 'tables'; }
+  if (await write('items', 'insert', rows)) { cart = []; screen = 'tables'; tick('Sent to kitchen', where(to)); }
 }
 
 const screens = {
@@ -56,7 +56,7 @@ const screens = {
     return { title: 'Ready food', hint: 'Bring it, then tap Served', back: home, tabs: tabs(), empty: 'Nothing ready yet.',
       cards: placesOf(list).map(p => { const l = list.filter(i => i.place === p);
         return { title: where(p), cls: 'ready', lines: l.map(i => ({ text: i.name, note: i.note })),
-          buttons: [{ label: 'Served', cls: 'dark', go: () => write('items', 'update', l.map(i => i.id), { stage: 'served' }) }] }; }) };
+          buttons: [{ label: 'Served', cls: 'dark', go: async () => { if (await write('items', 'update', l.map(i => i.id), { stage: 'served' })) tick('Served', where(p)); } }] }; }) };
   },
   sent() {
     const list = live();
@@ -82,13 +82,13 @@ async function popSave() {
   const p = pop, note = p.note.trim();
   if (p.sent) {
     const old = items.find(i => i.id === p.id);
-    if (old && old.note !== note && !await write('items', 'update', [p.id], { note, changed: true })) return;
+    if (old && old.note !== note) { if (!await write('items', 'update', [p.id], { note, changed: true })) return; tick('Order changed', p.name); }
   } else if (p.key) cart = cart.map(c => c.key === p.key ? { ...p, note } : c);
   else { const { qty = 1, ...dish } = p; for (let n = 0; n < qty; n++) cart.push({ ...dish, note, key: uid() }); }
   pop = null;
 }
 async function popRemove() {
-  if (confirm('Remove ' + pop.name + '?') && await write('items', 'update', [pop.id], { cancelled: true })) pop = null;
+  if (confirm('Remove ' + pop.name + '?') && await write('items', 'update', [pop.id], { cancelled: true })) { tick('Removed', pop.name); pop = null; }
 }
 start({
   view: () => ({ ...screens[screen](), pop: popHtml() }),

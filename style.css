@@ -88,3 +88,6 @@ nav{margin:0 12px 14px;padding:6px;border:0;border-radius:24px;box-shadow:0 6px 
 nav button.on{background:#16161a;color:#fff}
 .sheet{border-radius:32px 32px 0 0}
 .sheet .main{border-radius:18px}
+.tick{position:fixed;inset:0;z-index:5;background:rgba(245,245,247,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:16px}
+.tick b{font-size:28px;letter-spacing:-.6px}
+.tick span{font-size:16px;color:#6c6c76}

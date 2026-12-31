@@ -26,7 +26,7 @@ const screens = {
     const pay = how => async () => {
       const early = l.some(i => i.stage !== 'served');
       if (!confirm((early ? 'Food not all served yet. ' : '') + 'Mark ' + rm(total(l)) + ' paid by ' + how + '?')) return;
-      if (await write('items', 'update', l.map(i => i.id), { paid_how: how, paid_at: timeNow() })) screen = 'bills';
+      if (await write('items', 'update', l.map(i => i.id), { paid_how: how, paid_at: timeNow() })) { screen = 'bills'; tick('Paid', rm(total(l)) + ' · ' + how); }
     };
     return { title: where(place), hint: 'Take payment', back: () => { screen = 'bills'; }, empty: 'Already paid.',
       cards: l.length ? [{ title: 'Total', right: rm(total(l)), lines: l.map(i => ({ text: i.name + ' · ' + rm(i.price) })),
