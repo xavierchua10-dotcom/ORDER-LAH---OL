@@ -14,18 +14,28 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="core.js"></script>
 <script>
-const PIN = String(CFG.pin || '1234');
 let screen = 'pin', typedPin = '', pinMsg = '', editId = null, newName = '', newPrice = '';
-const tabs = () => tabsFor([['sales','Sales'],['menu','Menu'],['add','Add item']], screen, s => { screen = s; });
+const tabs = () => tabsFor([['sales','Sales'],['menu','Menu'],['add','Add item'],['settings','Settings']], screen, s => { screen = s; });
 const add = drink => async () => {
   const name = newName.trim(), price = Math.round(parseFloat(newPrice) * 100);
   if (!name || !(price > 0)) return alert('Type a name and a price.');
   if (await write('menu', 'insert', [{ name, price, drink, out: false }])) { newName = ''; newPrice = ''; screen = 'menu'; }
 };
+const padHtml = len => `<div class="dots">${'●'.repeat(typedPin.length)}${'○'.repeat(Math.max(0, len - typedPin.length))}</div><div class="pad">${[1,2,3,4,5,6,7,8,9,0].map(n => `<button data-n="${n}">${n}</button>`).join('')}</div>`;
 const screens = {
   pin() {
     return { title: 'Owner', hint: pinMsg || 'Enter PIN', back: home,
-      html: `<div class="dots">${'●'.repeat(typedPin.length)}${'○'.repeat(Math.max(0, PIN.length - typedPin.length))}</div><div class="pad">${[1,2,3,4,5,6,7,8,9,0].map(n => `<button data-n="${n}">${n}</button>`).join('')}</div>` };
+      html: padHtml(ownerPin().length) };
+  },
+  newpin() {
+    return { title: 'New PIN', hint: 'Tap 4 numbers', back: () => { typedPin = ''; screen = 'settings'; }, html: padHtml(4) };
+  },
+  settings() {
+    const n = tableCount();
+    const count = d => async () => { const t = Math.min(40, Math.max(1, tableCount() + d)); if (t !== tableCount() && await saveSettings({ tables: t })) tick('Saved', t + (t === 1 ? ' table' : ' tables')); };
+    return { title: 'Settings', hint: 'For all phones', back: home, tabs: tabs(),
+      cards: [{ title: 'Number of tables', right: String(n), buttons: [{ label: '− 1 table', go: count(-1) }, { label: '+ 1 table', go: count(1) }] },
+        { title: 'Owner PIN', right: '••••', buttons: [{ label: 'Change PIN', cls: 'dark', go: () => { typedPin = ''; screen = 'newpin'; } }] }] };
   },
   sales() {
     const paid = items.filter(i => i.paid_at && i.paid_at >= today() && !i.cancelled);
@@ -60,10 +70,17 @@ start({
   },
   wire() {
     const hook = (el, fn) => { if (el) el.dataset.on = acts.push(fn) - 1; };
-    $.querySelectorAll('[data-n]').forEach(b => hook(b, () => {
+    $.querySelectorAll('[data-n]').forEach(b => hook(b, async () => {
+      if (!loaded) { pinMsg = 'Still loading, try again'; return; }
       typedPin += b.dataset.n; pinMsg = '';
-      if (typedPin.length < PIN.length) return;
-      if (typedPin === PIN) screen = 'sales'; else pinMsg = 'Wrong PIN, try again';
+      if (screen === 'newpin') {
+        if (typedPin.length < 4) return;
+        const pin = typedPin; typedPin = '';
+        if (await saveSettings({ pin })) { screen = 'settings'; tick('PIN changed'); }
+        return;
+      }
+      if (typedPin.length < ownerPin().length) return;
+      if (typedPin === ownerPin()) screen = 'sales'; else pinMsg = 'Wrong PIN, try again';
       typedPin = '';
     }));
     hook(document.getElementById('addFood'), add(false));

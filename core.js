@@ -1,5 +1,4 @@
 const CFG = window.OL_CONFIG || {};
-const TABLES = CFG.tables || 6;
 const $ = document.getElementById('app');
 const timeNow = () => new Date().toISOString();
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,7 +13,9 @@ const store = {
 
 /* ---------- data: Supabase when configured, else this device only ---------- */
 const online = !!(CFG.url && CFG.key);
-let sb = null, menu = [], items = [], loaded = false, error = '';
+let sb = null, menu = [], items = [], loaded = false, error = '', settings = {};
+const tableCount = () => settings.tables || CFG.tables || 6;
+const ownerPin = () => String(settings.pin || CFG.pin || '1234');
 
 const demo = {
   data: null,
@@ -28,12 +29,14 @@ const demo = {
 };
 
 async function load() {
-  if (!online) { const d = demo.read(); menu = d.menu; items = d.items; loaded = true; return refresh(); }
+  if (!online) { const d = demo.read(); menu = d.menu; items = d.items; settings = d.settings || {}; loaded = true; return refresh(); }
   if (!sb) { error = 'Cannot load. Check internet and reload.'; return refresh(); }
-  const [m, i] = await Promise.all([
+  const [m, i, s] = await Promise.all([
     sb.from('menu').select('*').order('created_at'),
-    sb.from('items').select('*').or('paid_at.is.null,stage.neq.served,paid_at.gte.' + today()).order('created_at')
+    sb.from('items').select('*').or('paid_at.is.null,stage.neq.served,paid_at.gte.' + today()).order('created_at'),
+    sb.from('settings').select('*').eq('id', 1)
   ]);
+  if (!s.error) settings = s.data[0] || {}; // an older database has no settings table
   if (m.error || i.error) error = 'No connection to database. Retrying…';
   else { menu = m.data; items = i.data; loaded = true; error = ''; }
   refresh();
@@ -68,6 +71,17 @@ async function write(table, op, a, patch) {
   try { res = await (op === 'insert' ? q.insert(a) : op === 'update' ? q.update(patch).in('id', a) : q.delete().in('id', a)); }
   catch (e) { res = { error: e }; }
   if (res.error) { alert('Not saved. Check internet and try again.'); return false; }
+  await load(); return true;
+}
+
+// owner settings, shared by all phones
+async function saveSettings(patch) {
+  if (!online) { const d = demo.read(); d.settings = { ...d.settings, ...patch }; demo.save(); await load(); return true; }
+  if (!sb) return false;
+  let res;
+  try { res = await sb.from('settings').upsert({ id: 1, ...patch }); }
+  catch (e) { res = { error: e }; }
+  if (res.error) { alert('Not saved. Check internet, and run the new setup.sql.'); return false; }
   await load(); return true;
 }
 

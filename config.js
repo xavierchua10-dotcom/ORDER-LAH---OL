@@ -3,6 +3,6 @@
 window.OL_CONFIG = {
   url: "",      // Project URL, like https://abcd.supabase.co
   key: "",      // "anon" or "publishable" key. NEVER the secret / service_role key.
-  pin: "1234",  // Owner PIN
-  tables: 6     // Number of tables
+  pin: "1234",  // First Owner PIN (change it in Owner > Settings)
+  tables: 6     // First number of tables (change it in Owner > Settings)
 };

@@ -30,7 +30,10 @@ async function send() {
 
 const screens = {
   tables() {
-    const places = [...Array(CFG.tables || 6).keys()].map(n => String(n + 1)).concat('T');
+    // a removed table still shows while it has an open order
+    const open = live().map(i => +i.place).filter(n => n > 0);
+    const count = Math.max(tableCount(), ...open);
+    const places = [...Array(count).keys()].map(n => String(n + 1)).concat('T');
     return { title: 'New order', hint: '1. Pick a table', back: home, cols: 2, tabs: tabs(), tiles: places.map(p => {
       const l = items.filter(i => !i.cancelled && !i.paid_at && i.place === p);
       const [sub, cls] = l.some(i => i.stage === 'ready') ? ['Food ready','ready'] : l.some(i => i.stage === 'new') ? ['Waiting','wait'] : l.length ? ['Eating','eat'] : ['Empty',''];

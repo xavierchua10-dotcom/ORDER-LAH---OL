@@ -26,6 +26,12 @@ alter table items add column if not exists cancelled boolean not null default fa
 alter table items add column if not exists seen boolean not null default false;  -- kitchen saw the cancel
 alter table items add column if not exists changed boolean not null default false;  -- note changed after sending
 
+create table if not exists settings (     -- one row, changed from Owner > Settings
+  id int primary key check (id = 1),
+  tables int check (tables between 1 and 40),
+  pin text
+);
+
 -- TEST SETUP: anyone who has your app link can read and change this data.
 -- Fine for trying it out. Add staff login before a real shop uses it.
 alter table menu enable row level security;
@@ -34,9 +40,17 @@ drop policy if exists "test access" on menu;
 drop policy if exists "test access" on items;
 create policy "test access" on menu for all to anon using (true) with check (true);
 create policy "test access" on items for all to anon using (true) with check (true);
+alter table settings enable row level security;
+drop policy if exists "test access" on settings;
+create policy "test access" on settings for all to anon using (true) with check (true);
 
 do $$ begin
   alter publication supabase_realtime add table menu, items;
+exception when duplicate_object then null;
+end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table settings;
 exception when duplicate_object then null;
 end $$;
 
