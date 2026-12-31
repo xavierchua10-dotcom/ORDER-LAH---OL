@@ -73,7 +73,8 @@ function popHtml() {
   if (!pop) return '';
   return `<div class="shade"><div class="sheet"><div class="top"><span>${esc(pop.name)}</span><span>${rm(pop.price)}</span></div>
     <input id="popNote" maxlength="80" aria-label="Note" placeholder="Any note? Type here (can skip)">
-    <button class="main" id="popSave">${pop.sent || pop.key ? 'Save change' : 'Add to order'}</button>
+    ${pop.sent || pop.key ? '' : `<div class="qty"><button id="popLess" aria-label="One less">−</button><b>${pop.qty || 1}</b><button id="popMore" aria-label="One more">+</button></div>`}
+    <button class="main" id="popSave">${pop.sent || pop.key ? 'Save change' : 'Add ' + (pop.qty || 1) + ' to order'}</button>
     ${pop.sent ? '<button class="warn" id="popRemove">Remove this dish</button>' : ''}
     <button id="popClose">Close</button></div></div>`;
 }
@@ -83,7 +84,7 @@ async function popSave() {
     const old = items.find(i => i.id === p.id);
     if (old && old.note !== note && !await write('items', 'update', [p.id], { note, changed: true })) return;
   } else if (p.key) cart = cart.map(c => c.key === p.key ? { ...p, note } : c);
-  else cart.push({ ...p, note, key: uid() });
+  else { const { qty = 1, ...dish } = p; for (let n = 0; n < qty; n++) cart.push({ ...dish, note, key: uid() }); }
   pop = null;
 }
 async function popRemove() {
@@ -95,6 +96,8 @@ start({
   wire() {
     const hook = (id, fn) => { const el = document.getElementById(id); if (el) el.dataset.on = acts.push(fn) - 1; };
     hook('popSave', popSave);
+    hook('popLess', () => { pop.qty = Math.max(1, (pop.qty || 1) - 1); });
+    hook('popMore', () => { pop.qty = Math.min(20, (pop.qty || 1) + 1); });
     hook('popRemove', popRemove);
     hook('popClose', () => { pop = null; });
     const input = document.getElementById('popNote');
