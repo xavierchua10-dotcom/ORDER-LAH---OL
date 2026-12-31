@@ -24,6 +24,7 @@ create table if not exists items (
 );
 alter table items add column if not exists cancelled boolean not null default false;
 alter table items add column if not exists seen boolean not null default false;  -- kitchen saw the cancel
+alter table items add column if not exists changed boolean not null default false;  -- note changed after sending
 
 -- TEST SETUP: anyone who has your app link can read and change this data.
 -- Fine for trying it out. Add staff login before a real shop uses it.

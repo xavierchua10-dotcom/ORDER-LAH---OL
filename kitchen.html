@@ -15,7 +15,7 @@
 <script src="core.js"></script>
 <script>
 let screen = 'cooking';
-const tabs = () => tabsFor([['cooking','To cook'],['done','Done']], screen, s => { screen = s; });
+const tabs = () => tabsFor([['cooking','To cook', placesOf(cooking()).length],['done','Done']], screen, s => { screen = s; });
 const screens = {
   cooking() {
     const list = cooking();
@@ -24,7 +24,7 @@ const screens = {
         const l = list.filter(i => i.place === p);
         const mins = Math.max(0, Math.floor((Date.now() - Math.min(...l.map(i => Date.parse(i.created_at)))) / 60000));
         return { title: where(p), right: mins < 1 ? 'Just now' : mins + ' min', cls: mins >= 10 ? 'late' : '',
-          lines: l.map(i => i.cancelled ? { text: 'CANCELLED: ' + i.name, cls: 'gone' } : { text: i.name, note: i.note, cls: 'big' }),
+          lines: l.map(i => i.cancelled ? { text: 'CANCELLED: ' + i.name, cls: 'gone' } : { text: i.name, note: i.changed ? 'CHANGED: ' + (i.note || 'no note') : i.note, cls: 'big' }),
           buttons: [{ label: 'Done', cls: 'dark', go: async () => {
             const make = l.filter(i => !i.cancelled).map(i => i.id), gone = l.filter(i => i.cancelled).map(i => i.id);
             if (make.length) await write('items', 'update', make, { stage: 'ready' });
@@ -37,7 +37,7 @@ const screens = {
       cards: readyItems().map(i => ({ title: i.name, right: where(i.place), buttons: [{ label: 'Undo', go: () => write('items', 'update', [i.id], { stage: 'new' }) }] })) };
   }
 };
-start({ view: () => screens[screen](), watch: () => cooking().map(i => i.id + (i.cancelled ? 'x' : '')) });
+start({ view: () => screens[screen](), watch: () => cooking().map(i => i.id + (i.cancelled ? 'x' : '') + (i.changed ? i.note : '')) });
 </script>
 </body>
 </html>

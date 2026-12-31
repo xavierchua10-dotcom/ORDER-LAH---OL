@@ -65,7 +65,7 @@ function unlock() {
 }
 function ding() {
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-  if (!audio) return;
+  if (!audio || needsSound) return;
   [0, .25].forEach((t, n) => {
     const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + t;
     o.frequency.value = n ? 1175 : 880; o.connect(g); g.connect(audio.destination);
@@ -83,6 +83,8 @@ const total = list => list.reduce((t, i) => t + i.price, 0);
 
 /* ---------- drawing ---------- */
 let page = null, acts = [], busy = false;
+const dot = n => n ? `<i class="dot">${n}</i>` : '';
+const BELL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"></path></svg>';
 const on = fn => fn ? ` data-on="${acts.push(fn) - 1}"` : '';
 
 function render() {
@@ -92,12 +94,14 @@ function render() {
   acts = [];
   const tiles = v.tiles || [], cards = v.cards || [];
   $.innerHTML =
-    (!online ? '<div class="bar">Demo mode: this device only</div>' : error ? `<div class="bar">${esc(error)}</div>` : '')
-    + (page.watch && needsSound ? '<button class="bar sound">Tap to turn sound on</button>' : '')
-    + `<header>${v.back ? `<button class="back" aria-label="Back"${on(v.back)}>←</button>` : ''}<div><h1>${esc(v.title)}</h1><div class="hint">${esc(v.hint || '')}</div></div></header>`
+    (error ? `<div class="bar">${esc(error)}</div>` : '')
+    + `<header>${v.back ? `<button class="back" aria-label="Back"${on(v.back)}>←</button>` : ''}<div class="titles"><h1>${esc(v.title)}</h1><div class="hint">${esc(v.hint || '')}</div></div>`
+    + (online ? '' : '<span class="demo" title="Demo mode: this device only">Demo</span>')
+    + (page.watch ? `<button class="sound ${needsSound ? 'off' : ''}" aria-label="${needsSound ? 'Turn sound on' : 'Sound on'}">${BELL}</button>` : '')
+    + '</header>'
     + `<div class="body" data-s="${esc(v.title)}">`
     + (tiles.length ? `<div class="tiles" style="grid-template-columns:repeat(${v.cols || 1},minmax(0,1fr))">` + tiles.map(t =>
-        `<button class="tile ${t.cls || ''}"${on(t.go)}${t.off ? ' disabled' : ''}><b>${esc(t.label)}</b><span>${esc(t.sub || '')}</span></button>`).join('') + '</div>' : '')
+        `<button class="tile ${t.cls || ''}"${on(t.go)}${t.off ? ' disabled' : ''}><b>${esc(t.label)}</b><span>${esc(t.sub || '')}</span>${dot(t.dot)}</button>`).join('') + '</div>' : '')
     + cards.map(c => `<div class="card ${c.cls || ''}"><div class="head"><b>${esc(c.title)}</b><span>${esc(c.right || '')}</span></div>`
         + (c.lines || []).map(l => `<div class="line ${l.cls || ''}">${esc(l.text)}${l.note ? `<em>${esc(l.note)}</em>` : ''}</div>`).join('')
         + (c.buttons ? '<div class="btns">' + c.buttons.map(b => `<button class="btn ${b.cls || ''}"${on(b.go)}>${esc(b.label)}</button>`).join('') + '</div>' : '')
@@ -105,7 +109,8 @@ function render() {
     + (v.empty && loaded && !tiles.length && !cards.length ? `<div class="empty">${esc(v.empty)}</div>` : '')
     + (v.html || '') + '</div>'
     + (v.action ? `<div class="action"><button${on(v.action.go)}>${esc(v.action.label)}</button></div>` : '')
-    + (v.tabs ? '<nav>' + v.tabs.map(t => `<button class="${t.on ? 'on' : ''}"${on(t.go)}>${esc(t.label)}</button>`).join('') + '</nav>' : '');
+    + (v.tabs ? '<nav>' + v.tabs.map(t => `<button class="${t.on ? 'on' : ''}"${on(t.go)}>${esc(t.label)}${dot(t.dot)}</button>`).join('') + '</nav>' : '')
+    + (v.pop || '');
   if (page.wire) page.wire(on);
   const next = $.querySelector('.body');
   if (next) next.scrollTop = keep;
@@ -127,7 +132,7 @@ function start(p) {
   needsSound = !!p.watch;
   $.addEventListener('click', async e => {
     unlock();
-    if (e.target.closest('.sound')) { needsSound = false; ding(); return render(); }
+    if (e.target.closest('.sound')) { needsSound = !needsSound; ding(); return render(); }
     const b = e.target.closest('[data-on]');
     if (!b || busy) return;
     busy = true; // stops double taps sending twice
@@ -147,5 +152,5 @@ function start(p) {
 }
 
 // tabs for one role
-const tabsFor = (list, current, pick) => list.map(([id, label]) => ({ label, on: id === current, go: () => pick(id) }));
+const tabsFor = (list, current, pick) => list.map(([id, label, n]) => ({ label, dot: n, on: id === current, go: () => pick(id) }));
 const home = () => { location.href = 'index.html?home'; };

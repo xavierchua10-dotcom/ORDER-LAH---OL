@@ -14,11 +14,11 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="core.js"></script>
 <script>
-let screen = 'tables', place = '1', cart = [], picked = null;
+let screen = 'tables', place = '1', cart = [], pop = null;
 const show = s => () => { screen = s; };
 const tabs = () => { const n = placesOf(readyItems()).length;
-  return tabsFor([['tables','New order'],['ready', n ? 'Ready ' + n : 'Ready'],['sent','Sent']], screen, s => { screen = s; }); };
-const name = () => place === 'T' ? 'Takeaway' : 'Table ' + place;
+  return tabsFor([['tables','New order'],['ready','Ready', n],['sent','Sent']], screen, s => { screen = s; }); };
+const name = () => place === 'T' ? 'Takeaway' : where(place);
 
 async function send() {
   let to = place;
@@ -34,28 +34,22 @@ const screens = {
     return { title: 'New order', hint: '1. Pick a table', back: home, cols: 2, tabs: tabs(), tiles: places.map(p => {
       const l = items.filter(i => !i.cancelled && !i.paid_at && i.place === p);
       const [sub, cls] = l.some(i => i.stage === 'ready') ? ['Food ready','ready'] : l.some(i => i.stage === 'new') ? ['Waiting','wait'] : l.length ? ['Eating','eat'] : ['Empty',''];
-      return { label: p === 'T' ? 'Takeaway' : p, sub, cls, go: () => { if (p !== place) cart = []; place = p; screen = 'food'; } };
+      return { label: p === 'T' ? 'Takeaway' : p, sub, cls, dot: l.filter(i => i.stage === 'ready').length, go: () => { if (p !== place) cart = []; place = p; screen = 'food'; } };
     }) };
   },
   food() {
     return { title: name(), hint: '2. Tap food', back: show('tables'), cols: 2,
       tiles: menu.map(m => { const n = cart.filter(c => c.menuId === m.id).length;
-        return { label: m.name, sub: m.out ? 'Sold out' : rm(m.price) + (n ? ' · ' + n + ' added' : ''), off: m.out, cls: n ? 'pick' : '',
-          go: () => cart.push({ key: uid(), menuId: m.id, name: m.name, price: m.price, drink: m.drink, note: '' }) }; }),
+        return { label: m.name, sub: m.out ? 'Sold out' : rm(m.price) + (n ? ' · ' + n + ' added' : ''), off: m.out, cls: n ? 'pick' : '', dot: n,
+          go: () => { pop = { menuId: m.id, name: m.name, price: m.price, note: '' }; } }; }),
       action: cart.length ? { label: `Check order (${cart.length})`, go: show('check') } : null };
   },
   check() {
     return { title: 'Check order', hint: '3. ' + name(), back: show('food'), empty: 'Nothing added.',
       cards: cart.map(c => ({ title: c.name, right: rm(c.price), lines: c.note ? [{ text: '', note: c.note }] : [], buttons: [
-        { label: c.note ? 'Change note' : 'Add note', go: () => { picked = c; screen = 'note'; } },
+        { label: c.note ? 'Change note' : 'Add note', go: () => { pop = { ...c }; } },
         { label: 'Remove', go: () => { cart = cart.filter(x => x !== c); } }] })),
       action: cart.length ? { label: 'Send to kitchen · ' + rm(total(cart)), go: send } : null };
-  },
-  note() {
-    const list = picked.drink ? ['Less sugar','More sugar','No sugar','No ice','No note'] : ['Less spicy','Extra spicy','No spicy','No onion','No note'];
-    return { title: picked.name, hint: 'Tap a note, or type one', back: show('check'), cols: 2,
-      tiles: list.map(n => ({ label: n, go: () => { picked.note = n === 'No note' ? '' : n; screen = 'check'; } })),
-      html: '<label>Other note<input id="typed" maxlength="80" placeholder="e.g. no egg"></label><button class="btn dark" id="save" style="flex:none">Save note</button>' };
   },
   ready() {
     const list = readyItems();
@@ -65,17 +59,46 @@ const screens = {
           buttons: [{ label: 'Served', cls: 'dark', go: () => write('items', 'update', l.map(i => i.id), { stage: 'served' }) }] }; }) };
   },
   sent() {
-    return { title: 'Sent orders', hint: 'Cancel a wrong order here', back: home, tabs: tabs(), empty: 'No orders.',
-      cards: live().map(i => ({ title: i.name, right: where(i.place), lines: [{ text: { new: 'Cooking', ready: 'Ready', served: 'Served' }[i.stage], note: i.note }],
-        buttons: [{ label: 'Cancel item', go: () => confirm('Cancel ' + i.name + '?') && write('items', 'update', [i.id], { cancelled: true }) }] })) };
+    const list = live();
+    return { title: 'Sent orders', hint: 'Change an order here', back: home, tabs: tabs(), empty: 'No orders.',
+      cards: placesOf(list).map(p => { const l = list.filter(i => i.place === p);
+        return { title: where(p), lines: l.map(i => ({ text: i.name + ' · ' + { new: 'Cooking', ready: 'Ready', served: 'Served' }[i.stage], note: i.note })),
+          buttons: [...l.map(i => ({ label: 'Edit ' + i.name, go: () => { pop = { ...i, sent: true }; } })),
+            { label: '+ Add food', cls: 'dark', go: () => { place = p; cart = []; screen = 'food'; } }] }; }) };
   }
 };
+
+// the pop up: add a dish, or change one
+function popHtml() {
+  if (!pop) return '';
+  return `<div class="shade"><div class="sheet"><div class="top"><span>${esc(pop.name)}</span><span>${rm(pop.price)}</span></div>
+    <input id="popNote" maxlength="80" aria-label="Note" placeholder="Any note? Type here (can skip)">
+    <button class="main" id="popSave">${pop.sent || pop.key ? 'Save change' : 'Add to order'}</button>
+    ${pop.sent ? '<button class="warn" id="popRemove">Remove this dish</button>' : ''}
+    <button id="popClose">Close</button></div></div>`;
+}
+async function popSave() {
+  const p = pop, note = p.note.trim();
+  if (p.sent) {
+    const old = items.find(i => i.id === p.id);
+    if (old && old.note !== note && !await write('items', 'update', [p.id], { note, changed: true })) return;
+  } else if (p.key) cart = cart.map(c => c.key === p.key ? { ...p, note } : c);
+  else cart.push({ ...p, note, key: uid() });
+  pop = null;
+}
+async function popRemove() {
+  if (confirm('Remove ' + pop.name + '?') && await write('items', 'update', [pop.id], { cancelled: true })) pop = null;
+}
 start({
-  view: () => screens[screen](),
+  view: () => ({ ...screens[screen](), pop: popHtml() }),
   watch: () => readyItems().map(i => i.id),
-  wire(on) {
-    const save = document.getElementById('save');
-    if (save) save.dataset.on = acts.push(() => { const t = document.getElementById('typed').value.trim(); if (t) { picked.note = t; screen = 'check'; } }) - 1;
+  wire() {
+    const hook = (id, fn) => { const el = document.getElementById(id); if (el) el.dataset.on = acts.push(fn) - 1; };
+    hook('popSave', popSave);
+    hook('popRemove', popRemove);
+    hook('popClose', () => { pop = null; });
+    const input = document.getElementById('popNote');
+    if (input) { input.value = pop.note; input.oninput = () => { pop.note = input.value; }; }
   }
 });
 </script>
